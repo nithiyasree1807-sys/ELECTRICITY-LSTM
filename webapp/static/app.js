@@ -20,12 +20,25 @@ const fmtDay = new Intl.DateTimeFormat("en-GB", {
 
 const num = (v) => Number(v).toLocaleString("en-GB", { maximumFractionDigits: 1 });
 
-init();
+if (document.readyState === "complete" || document.readyState === "interactive") {
+  window.setTimeout(init, 0);
+} else {
+  window.addEventListener("DOMContentLoaded", init, { once: true });
+}
 
 async function init() {
   let payload;
   try {
-    const response = await fetch("/api/forecast");
+    const response = await fetch("/api/forecast", { cache: "no-store" });
+    if (!response.ok) {
+      let msg = `Server error (${response.status})`;
+      try {
+        const errPayload = await response.json();
+        if (errPayload && errPayload.error) msg = errPayload.error;
+      } catch (_) {}
+      showError(msg);
+      return;
+    }
     payload = await response.json();
   } catch (err) {
     showError("Could not reach the server. Is webapp/app.py running?");
@@ -36,7 +49,13 @@ async function init() {
     showError(payload.error || "Forecast is not available.");
     return;
   }
-  render(payload);
+
+  try {
+    render(payload);
+  } catch (err) {
+    console.error(err);
+    showError(`Dashboard render failed: ${err && err.message ? err.message : String(err)}`);
+  }
 }
 
 function render(data) {
